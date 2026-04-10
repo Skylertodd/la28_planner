@@ -60,14 +60,21 @@ print(f"Merged {len(merged)} rows -> merged_schedule.csv")
 sports = sorted(set(r["sport"] for r in merged if r["sport"]))
 venues = sorted(set(r["venue"] for r in merged if r["venue"]))
 zones  = sorted(set(r["zone"]  for r in merged if r["zone"]))
-dates  = sorted(set(r["date"]  for r in merged if r["date"]))
+
+# Sort dates by games_day (numeric) not alphabetically
+date_day = {}
+for r in merged:
+    if r["date"] and r["date"] not in date_day:
+        try:
+            date_day[r["date"]] = int(r["games_day"])
+        except:
+            date_day[r["date"]] = 999
+dates = sorted(date_day.keys(), key=lambda d: date_day[d])
 
 data_json = json.dumps(merged, ensure_ascii=False)
 
-sport_opts  = "".join(f"<option>{s}</option>" for s in sports)
-venue_opts  = "".join(f"<option>{v}</option>" for v in venues)
-zone_opts   = "".join(f"<option>{z}</option>" for z in zones)
-date_opts   = "".join(f"<option>{d}</option>" for d in dates)
+def js_opts(items):
+    return json.dumps(items)
 
 html_parts = []
 
@@ -93,9 +100,24 @@ header p{color:#aab;font-size:0.82rem;margin-top:3px}
 .filters{display:flex;flex-wrap:wrap;gap:12px;padding:16px 32px;background:#111128;border-bottom:1px solid #222244}
 .filter-group{display:flex;flex-direction:column;gap:4px;min-width:150px;flex:1}
 .filter-group label{font-size:0.72rem;color:#8888aa;text-transform:uppercase;letter-spacing:0.5px}
-select,input{background:#1a1a3a;border:1px solid #333366;color:#e0e0f0;padding:7px 10px;border-radius:6px;font-size:0.88rem;width:100%}
-select:focus,input:focus{outline:none;border-color:#c9a227}
+input:not([type=checkbox]){background:#1a1a3a;border:1px solid #333366;color:#e0e0f0;padding:7px 10px;border-radius:6px;font-size:0.88rem;width:100%}
+input:not([type=checkbox]):focus{outline:none;border-color:#c9a227}
 .filter-actions{display:flex;align-items:flex-end;gap:8px}
+/* Multi-select widget */
+.ms-wrap{position:relative}
+.ms-box{background:#1a1a3a;border:1px solid #333366;border-radius:6px;padding:5px 8px;min-height:34px;cursor:pointer;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.ms-box.focused{border-color:#c9a227}
+.ms-tag{background:#1a3a5c;color:#7eb8f7;border-radius:4px;padding:2px 6px;font-size:0.74rem;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.ms-tag button{background:none;border:none;color:#7eb8f7;cursor:pointer;padding:0;font-size:0.8rem;line-height:1}
+.ms-placeholder{color:#555577;font-size:0.85rem;pointer-events:none}
+.ms-dropdown{display:none;position:absolute;top:calc(100% + 2px);left:0;right:0;background:#1a1a3a;border:1px solid #333366;border-radius:6px;z-index:200;max-height:220px;overflow-y:auto}
+.ms-dropdown.open{display:block}
+.ms-search{width:100%;background:#111128;border:none;border-bottom:1px solid #333366;color:#e0e0f0;padding:7px 10px;font-size:0.85rem;position:sticky;top:0}
+.ms-search:focus{outline:none}
+.ms-option{padding:7px 12px;cursor:pointer;font-size:0.85rem;display:flex;align-items:center;gap:8px}
+.ms-option:hover{background:#222244}
+.ms-option.selected{color:#c9a227}
+.ms-option input[type=checkbox]{accent-color:#c9a227;flex-shrink:0}
 button{padding:8px 16px;border-radius:6px;border:none;cursor:pointer;font-size:0.88rem;font-weight:600}
 .btn-primary{background:#c9a227;color:#0a0a1a}
 .btn-primary:hover{background:#e0b830}
@@ -139,7 +161,7 @@ td{padding:8px 10px;vertical-align:top}
 .btn-map{background:#0d2b1a;color:#4caf50;border:1px solid #1a5a2a;padding:4px 10px;border-radius:5px;font-size:0.76rem;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
 .location-block{margin-left:16px;margin-bottom:14px}
 .location-heading{font-size:0.8rem;color:#7eb8f7;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px}
-.location-heading::before{content:'📍';margin-right:6px}
+.location-heading::before{content:'\\1F4CD';margin-right:6px}
 .plan-item{display:flex;align-items:flex-start;gap:12px;padding:10px 14px;background:#111128;border:1px solid #1e1e3e;border-radius:8px;margin-bottom:8px}
 .plan-time{font-size:0.8rem;color:#c9a227;font-weight:700;white-space:nowrap;min-width:90px;padding-top:2px}
 .plan-info{flex:1}
@@ -158,17 +180,17 @@ td{padding:8px 10px;vertical-align:top}
 <body>
 <header>
   <div>
-    <h1>🏅 LA28 Olympics — Ticket Planner</h1>
+    <h1>&#127885; LA28 Olympics &mdash; Ticket Planner</h1>
     <p>Search sessions, build your itinerary, and plan by day &amp; location.</p>
   </div>
   <button id="plan-toggle-btn" onclick="switchTab('planner')">
-    📋 My Itinerary
+    &#128203; My Itinerary
     <span id="plan-badge">0</span>
   </button>
 </header>
 <div class="tabs">
-  <div class="tab active" id="tab-search" onclick="switchTab('search')">🔍 Search Sessions</div>
-  <div class="tab" id="tab-planner" onclick="switchTab('planner')">📋 My Itinerary</div>
+  <div class="tab active" id="tab-search" onclick="switchTab('search')">&#128269; Search Sessions</div>
+  <div class="tab" id="tab-planner" onclick="switchTab('planner')">&#128203; My Itinerary</div>
 </div>
 """)
 
@@ -176,20 +198,20 @@ html_parts.append(f"""
 <div id="view-search">
   <div class="filters">
     <div class="filter-group">
-      <label for="f-sport">Sport</label>
-      <select id="f-sport"><option value="">All Sports</option>{sport_opts}</select>
+      <label>Sport</label>
+      <div class="ms-wrap" id="ms-sport-wrap"></div>
     </div>
     <div class="filter-group">
-      <label for="f-venue">Venue</label>
-      <select id="f-venue"><option value="">All Venues</option>{venue_opts}</select>
+      <label>Venue</label>
+      <div class="ms-wrap" id="ms-venue-wrap"></div>
     </div>
     <div class="filter-group">
-      <label for="f-zone">Zone</label>
-      <select id="f-zone"><option value="">All Zones</option>{zone_opts}</select>
+      <label>Zone</label>
+      <div class="ms-wrap" id="ms-zone-wrap"></div>
     </div>
     <div class="filter-group">
-      <label for="f-date">Date</label>
-      <select id="f-date"><option value="">All Dates</option>{date_opts}</select>
+      <label>Date</label>
+      <div class="ms-wrap" id="ms-date-wrap"></div>
     </div>
     <div class="filter-group">
       <label for="f-maxprice">Max Price ($)</label>
@@ -200,7 +222,6 @@ html_parts.append(f"""
       <input type="text" id="f-search" placeholder="e.g. Women's Final">
     </div>
     <div class="filter-actions">
-      <button class="btn-primary" onclick="applyFilters()">Search</button>
       <button class="btn-secondary" onclick="resetFilters()">Reset</button>
     </div>
   </div>
@@ -227,7 +248,7 @@ html_parts.append(f"""
     </div>
     <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
       <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;color:#8888aa">
-        👥 People:
+        &#128101; People:
         <input type="number" id="multiplier" value="1" min="1" max="20" step="1"
           oninput="refreshSummary()"
           style="width:60px;padding:6px 8px;font-size:0.9rem;text-align:center">
@@ -245,6 +266,138 @@ const DATA = {data_json};
 const LS_KEY = 'la28_itinerary';
 const LS_TIERS = 'la28_tiers';
 
+// ── MultiSelect ──────────────────────────────────────────────────────────────
+class MultiSelect {{
+  constructor(wrapId, options, placeholder) {{
+    this.selected = new Set();
+    this.options  = options;
+    this.placeholder = placeholder;
+    this.wrap = document.getElementById(wrapId);
+    this._build();
+  }}
+  _build() {{
+    // box (shows tags + placeholder)
+    this.box = document.createElement('div');
+    this.box.className = 'ms-box';
+    this.box.addEventListener('click', e => {{
+      if (e.target.closest('.ms-tag')) return;
+      this._toggle();
+    }});
+
+    // dropdown
+    this.dropdown = document.createElement('div');
+    this.dropdown.className = 'ms-dropdown';
+
+    // search input inside dropdown
+    this.searchInput = document.createElement('input');
+    this.searchInput.className = 'ms-search';
+    this.searchInput.placeholder = 'Search\u2026';
+    this.searchInput.addEventListener('input', () => this._renderOptions());
+    this.searchInput.addEventListener('click', e => e.stopPropagation());
+    this.dropdown.appendChild(this.searchInput);
+
+    this.optList = document.createElement('div');
+    this.dropdown.appendChild(this.optList);
+
+    this.wrap.appendChild(this.box);
+    this.wrap.appendChild(this.dropdown);
+
+    this._renderBox();
+    this._renderOptions();
+
+    // close on outside click
+    document.addEventListener('click', e => {{
+      if (!this.wrap.contains(e.target)) this._close();
+    }});
+  }}
+  _toggle() {{
+    const isOpen = this.dropdown.classList.contains('open');
+    // close all other dropdowns first
+    document.querySelectorAll('.ms-dropdown.open').forEach(d => d.classList.remove('open'));
+    document.querySelectorAll('.ms-box.focused').forEach(b => b.classList.remove('focused'));
+    if (!isOpen) {{
+      this.dropdown.classList.add('open');
+      this.box.classList.add('focused');
+      this.searchInput.value = '';
+      this._renderOptions();
+      this.searchInput.focus();
+    }}
+  }}
+  _close() {{
+    this.dropdown.classList.remove('open');
+    this.box.classList.remove('focused');
+  }}
+  _renderBox() {{
+    this.box.innerHTML = '';
+    if (this.selected.size === 0) {{
+      const ph = document.createElement('span');
+      ph.className = 'ms-placeholder';
+      ph.textContent = this.placeholder;
+      this.box.appendChild(ph);
+    }} else {{
+      this.selected.forEach(val => {{
+        const tag = document.createElement('span');
+        tag.className = 'ms-tag';
+        tag.textContent = val;
+        const x = document.createElement('button');
+        x.textContent = '\\u00d7';
+        x.setAttribute('aria-label', 'Remove ' + val);
+        x.addEventListener('click', e => {{
+          e.stopPropagation();
+          this.selected.delete(val);
+          this._renderBox();
+          this._renderOptions();
+          applyFilters();
+        }});
+        tag.appendChild(x);
+        this.box.appendChild(tag);
+      }});
+    }}
+  }}
+  _renderOptions() {{
+    const q = this.searchInput.value.toLowerCase();
+    const filtered = q ? this.options.filter(o => o.toLowerCase().includes(q)) : this.options;
+    this.optList.innerHTML = '';
+    filtered.forEach(val => {{
+      const div = document.createElement('div');
+      div.className = 'ms-option' + (this.selected.has(val) ? ' selected' : '');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = this.selected.has(val);
+      cb.addEventListener('change', () => {{
+        if (cb.checked) this.selected.add(val);
+        else this.selected.delete(val);
+        div.classList.toggle('selected', cb.checked);
+        this._renderBox();
+        applyFilters();
+      }});
+      const lbl = document.createElement('span');
+      lbl.textContent = val;
+      div.appendChild(cb);
+      div.appendChild(lbl);
+      div.addEventListener('click', e => {{
+        if (e.target === cb) return;
+        cb.checked = !cb.checked;
+        cb.dispatchEvent(new Event('change'));
+      }});
+      this.optList.appendChild(div);
+    }});
+  }}
+  getSelected() {{ return [...this.selected]; }}
+  clear() {{
+    this.selected.clear();
+    this._renderBox();
+    this._renderOptions();
+  }}
+}}
+
+// Instantiate multi-selects
+const msSport = new MultiSelect('ms-sport-wrap', {js_opts(sports)}, 'All Sports');
+const msVenue = new MultiSelect('ms-venue-wrap', {js_opts(venues)}, 'All Venues');
+const msZone  = new MultiSelect('ms-zone-wrap',  {js_opts(zones)},  'All Zones');
+const msDate  = new MultiSelect('ms-date-wrap',  {js_opts(dates)},  'All Dates');
+
+// ── localStorage helpers ─────────────────────────────────────────────────────
 function loadPlan()  {{ try {{ return JSON.parse(localStorage.getItem(LS_KEY)   || '[]');   }} catch(e) {{ return [];   }} }}
 function loadTiers() {{ try {{ return JSON.parse(localStorage.getItem(LS_TIERS) || '{{}}'); }} catch(e) {{ return {{}}; }} }}
 function savePlan(p)  {{ localStorage.setItem(LS_KEY,   JSON.stringify(p)); updateBadge(); }}
@@ -287,19 +440,19 @@ function badgeClass(type) {{
   if (t.includes('prelim')) return 'badge-prelim';
   return 'badge-other';
 }}
-function fmtP(p) {{ return p != null ? '$' + p.toFixed(2) : '<span class=\\"no-price\\">—</span>'; }}
+function fmtP(p) {{ return p != null ? '$' + p.toFixed(2) : '<span class=\\"no-price\\">\\u2014</span>'; }}
 
 function renderRow(r, idx) {{
   const planned = inPlan(r.code);
   const addBtn = planned
-    ? '<button class=\\"btn-add added\\" disabled>✓ Added</button>'
+    ? '<button class=\\"btn-add added\\" disabled>\\u2713 Added</button>'
     : '<button class=\\"btn-add\\" onclick=\\"planAdd(\\'' + r.code + '\\', ' + idx + ')\\">+ Plan</button>';
   const tiersHtml = r.tiers.length
     ? '<span class=\\"tiers-toggle\\" onclick=\\"toggleTiers(' + idx + ')\\">show</span>'
       + '<div class=\\"tiers-detail\\" id=\\"tiers-' + idx + '\\">'
       + r.tiers.map(t => '<div class=\\"tier-row\\"><span>' + t.cat + '</span><span>$' + t.price.toFixed(2) + '</span></div>').join('')
       + '</div>'
-    : '<span class=\\"no-price\\">—</span>';
+    : '<span class=\\"no-price\\">\\u2014</span>';
   return '<tr id=\\"row-' + r.code + '\\">'
     + '<td>' + addBtn + '</td>'
     + '<td class=\\"code\\">' + r.code + '</td>'
@@ -320,23 +473,23 @@ function renderRow(r, idx) {{
 function planAdd(code, idx) {{
   addToPlan(code);
   const row = document.getElementById('row-' + code);
-  if (row) {{ const btn = row.querySelector('.btn-add'); if (btn) btn.outerHTML = '<button class=\\"btn-add added\\" disabled>✓ Added</button>'; }}
+  if (row) {{ const btn = row.querySelector('.btn-add'); if (btn) btn.outerHTML = '<button class=\\"btn-add added\\" disabled>\\u2713 Added</button>'; }}
 }}
 function toggleTiers(idx) {{ document.getElementById('tiers-' + idx).classList.toggle('open'); }}
 
 let currentData = DATA;
 function applyFilters() {{
-  const sport = document.getElementById('f-sport').value;
-  const venue = document.getElementById('f-venue').value;
-  const zone  = document.getElementById('f-zone').value;
-  const date  = document.getElementById('f-date').value;
-  const maxP  = parseFloat(document.getElementById('f-maxprice').value);
-  const kw    = document.getElementById('f-search').value.toLowerCase();
+  const sports = msSport.getSelected();
+  const venues = msVenue.getSelected();
+  const zones  = msZone.getSelected();
+  const dates  = msDate.getSelected();
+  const maxP   = parseFloat(document.getElementById('f-maxprice').value);
+  const kw     = document.getElementById('f-search').value.toLowerCase();
   currentData = DATA.filter(r => {{
-    if (sport && r.sport !== sport) return false;
-    if (venue && r.venue !== venue) return false;
-    if (zone  && r.zone  !== zone)  return false;
-    if (date  && r.date  !== date)  return false;
+    if (sports.length && !sports.includes(r.sport)) return false;
+    if (venues.length && !venues.includes(r.venue)) return false;
+    if (zones.length  && !zones.includes(r.zone))   return false;
+    if (dates.length  && !dates.includes(r.date))   return false;
     if (!isNaN(maxP) && maxP > 0 && (r.min_price == null || r.min_price > maxP)) return false;
     if (kw && !(r.sport+r.description+r.code+r.venue+r.session_type).toLowerCase().includes(kw)) return false;
     return true;
@@ -344,7 +497,7 @@ function applyFilters() {{
   renderTable();
 }}
 function resetFilters() {{
-  ['f-sport','f-venue','f-zone','f-date'].forEach(id => document.getElementById(id).value = '');
+  msSport.clear(); msVenue.clear(); msZone.clear(); msDate.clear();
   document.getElementById('f-maxprice').value = '';
   document.getElementById('f-search').value = '';
   currentData = DATA; renderTable();
@@ -382,10 +535,10 @@ function refreshSummary() {{
   const trueMax  = items.reduce((s,r) => s + (r.max_price||0), 0);
   document.getElementById('planner-summary').innerHTML =
     '<span>' + items.length + '</span> sessions'
-    + ' &nbsp;·&nbsp; selected <span>$' + (selected * mult).toFixed(2) + '</span>'
-    + (mult > 1 ? ' <span style=\\"color:#8888aa;font-size:0.78rem\\">(×' + mult + ')</span>' : '')
-    + ' &nbsp;·&nbsp; <span style=\\"color:#8888aa\\">min $' + (trueMin * mult).toFixed(2) + '</span>'
-    + ' &nbsp;·&nbsp; <span style=\\"color:#ef5350\\">max $' + (trueMax * mult).toFixed(2) + '</span>';
+    + ' &nbsp;&middot;&nbsp; selected <span>$' + (selected * mult).toFixed(2) + '</span>'
+    + (mult > 1 ? ' <span style=\\"color:#8888aa;font-size:0.78rem\\">(\\u00d7' + mult + ')</span>' : '')
+    + ' &nbsp;&middot;&nbsp; <span style=\\"color:#8888aa\\">min $' + (trueMin * mult).toFixed(2) + '</span>'
+    + ' &nbsp;&middot;&nbsp; <span style=\\"color:#ef5350\\">max $' + (trueMax * mult).toFixed(2) + '</span>';
 }}
 
 function renderPlanner() {{
@@ -394,7 +547,7 @@ function renderPlanner() {{
   const content = document.getElementById('planner-content');
 
   if (!codes.length) {{
-    content.innerHTML = '<div class=\\"empty-planner\\"><div class=\\"icon\\">📋</div><p>No sessions added yet. Search for events and click <strong>+ Plan</strong> to add them here.</p></div>';
+    content.innerHTML = '<div class=\\"empty-planner\\"><div class=\\"icon\\">&#128203;</div><p>No sessions added yet. Search for events and click <strong>+ Plan</strong> to add them here.</p></div>';
     document.getElementById('planner-summary').innerHTML = '';
     return;
   }}
@@ -419,13 +572,13 @@ function renderPlanner() {{
 
     const venueList = [...new Set(dayItems.map(r => r.venue).filter(v => v && v !== 'N/A' && v !== 'TBD'))];
     const mapLink = venueList.length > 1
-      ? '<a class=\\"btn-map\\" href=\\"https://www.google.com/maps/dir/' + venueList.map(v => encodeURIComponent(v + ', Los Angeles, CA')).join('/') + '\\" target=\\"_blank\\" rel=\\"noopener\\">🗺 Directions</a>'
+      ? '<a class=\\"btn-map\\" href=\\"https://www.google.com/maps/dir/' + venueList.map(v => encodeURIComponent(v + ', Los Angeles, CA')).join('/') + '\\" target=\\"_blank\\" rel=\\"noopener\\">&#128506; Directions</a>'
       : '';
 
     html += '<div class=\\"day-block\\">'
       + '<div class=\\"day-heading\\">'
       + '<span>' + date + '</span>'
-      + '<span class=\\"day-meta\\">' + dayItems.length + ' session' + (dayItems.length > 1 ? 's' : '') + ' &nbsp;·&nbsp; from $' + dayMin.toFixed(2) + '</span>'
+      + '<span class=\\"day-meta\\">' + dayItems.length + ' session' + (dayItems.length > 1 ? 's' : '') + ' &nbsp;&middot;&nbsp; from $' + dayMin.toFixed(2) + '</span>'
       + mapLink
       + '</div>';
 
@@ -435,7 +588,6 @@ function renderPlanner() {{
       vItems.forEach(r => {{
         const conflict = detectConflict(r, dayItems);
         const selectedPrice = tiers[r.code] != null ? tiers[r.code] : null;
-        // if nothing saved yet, default to first tier (what the dropdown shows) and persist it
         const defaultPrice  = r.tiers.length ? r.tiers[0].price : r.min_price;
         if (selectedPrice === null && r.tiers.length) {{ tiers[r.code] = defaultPrice; saveTiers(tiers); }}
         const resolvedPrice = selectedPrice !== null ? selectedPrice : defaultPrice;
@@ -445,7 +597,7 @@ function renderPlanner() {{
         if (r.tiers.length) {{
           const opts = r.tiers.map(t =>
             '<option value=\\"' + t.price + '\\"' + (resolvedPrice === t.price ? ' selected' : '') + '>'
-            + t.cat + ' — $' + t.price.toFixed(2) + '</option>'
+            + t.cat + ' \\u2014 $' + t.price.toFixed(2) + '</option>'
           ).join('');
           tierControl = '<select class=\\"tier-select\\" onchange=\\"selectTier(\\'' + r.code + '\\', parseFloat(this.value))\\">' + opts + '</select>';
         }}
@@ -457,16 +609,16 @@ function renderPlanner() {{
           : '';
 
         html += '<div class=\\"plan-item\\">'
-          + '<div class=\\"plan-time\\">' + r.start + '<br><span style=\\"color:#555577;font-size:0.72rem\\">→ ' + r.end + '</span></div>'
+          + '<div class=\\"plan-time\\">' + r.start + '<br><span style=\\"color:#555577;font-size:0.72rem\\">&rarr; ' + r.end + '</span></div>'
           + '<div class=\\"plan-info\\">'
           + '<div class=\\"plan-sport\\"><span style=\\"font-family:monospace;color:#7eb8f7;margin-right:8px\\">' + r.code + '</span>'
           + r.sport + ' <span class=\\"badge ' + badgeClass(r.session_type) + '\\" style=\\"margin-left:6px\\">' + r.session_type + '</span></div>'
           + '<div class=\\"plan-desc\\">' + r.description + '</div>'
           + tierControl
-          + (conflict ? '<span class=\\"conflict-warn\\">⚠ Time overlap with another session this day</span>' : '')
+          + (conflict ? '<span class=\\"conflict-warn\\">&#9888; Time overlap with another session this day</span>' : '')
           + '</div>'
           + '<div class=\\"plan-actions\\">'
-          + '<button class=\\"plan-remove\\" onclick=\\"removePlanItem(\\'' + r.code + '\\')\\">✕</button>'
+          + '<button class=\\"plan-remove\\" onclick=\\"removePlanItem(\\'' + r.code + '\\')\\">&#10005;</button>'
           + priceTag
           + '</div>'
           + '</div>';
@@ -486,7 +638,6 @@ function removePlanItem(code) {{ removeFromPlan(code); renderPlanner(); renderTa
 // init
 updateBadge();
 renderTable();
-['f-sport','f-venue','f-zone','f-date'].forEach(id => document.getElementById(id).addEventListener('change', applyFilters));
 ['f-maxprice','f-search'].forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
 </script>
 </body>
