@@ -250,7 +250,7 @@ html_parts.append(f"""
       <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;color:#8888aa">
         &#128101; People:
         <input type="number" id="multiplier" value="1" min="1" max="20" step="1"
-          oninput="refreshSummary()"
+          oninput="localStorage.setItem('la28_mult', this.value); refreshSummary()"
           style="width:60px;padding:6px 8px;font-size:0.9rem;text-align:center">
       </label>
       <button class="btn-secondary btn-clear" onclick="clearItinerary()">Clear All</button>
@@ -637,6 +637,8 @@ function removePlanItem(code) {{ removeFromPlan(code); renderPlanner(); renderTa
 
 // init
 updateBadge();
+const savedMult = localStorage.getItem('la28_mult');
+if (savedMult) document.getElementById('multiplier').value = savedMult;
 renderTable();
 ['f-maxprice','f-search'].forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
 </script>
