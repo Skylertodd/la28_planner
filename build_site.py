@@ -435,12 +435,16 @@ function renderPlanner() {{
       vItems.forEach(r => {{
         const conflict = detectConflict(r, dayItems);
         const selectedPrice = tiers[r.code] != null ? tiers[r.code] : null;
-        const displayPrice  = selectedPrice != null ? selectedPrice : r.min_price;
+        // if nothing saved yet, default to first tier (what the dropdown shows) and persist it
+        const defaultPrice  = r.tiers.length ? r.tiers[0].price : r.min_price;
+        if (selectedPrice === null && r.tiers.length) {{ tiers[r.code] = defaultPrice; saveTiers(tiers); }}
+        const resolvedPrice = selectedPrice !== null ? selectedPrice : defaultPrice;
+        const displayPrice  = resolvedPrice;
 
         let tierControl = '<div style=\\"font-size:0.78rem;color:#8888aa;margin-top:4px\\">No pricing data</div>';
         if (r.tiers.length) {{
           const opts = r.tiers.map(t =>
-            '<option value=\\"' + t.price + '\\"' + (selectedPrice === t.price ? ' selected' : '') + '>'
+            '<option value=\\"' + t.price + '\\"' + (resolvedPrice === t.price ? ' selected' : '') + '>'
             + t.cat + ' — $' + t.price.toFixed(2) + '</option>'
           ).join('');
           tierControl = '<select class=\\"tier-select\\" onchange=\\"selectTier(\\'' + r.code + '\\', parseFloat(this.value))\\">' + opts + '</select>';
